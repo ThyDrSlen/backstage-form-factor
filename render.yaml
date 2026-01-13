@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: backstage-form-factor
+    env: docker
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: APP_BASE_URL
+        sync: false
+      - key: BACKEND_BASE_URL
+        sync: false
+      # Optional: required only if you want Scaffolder to create PRs
+      - key: GITHUB_TOKEN
+        sync: false
+

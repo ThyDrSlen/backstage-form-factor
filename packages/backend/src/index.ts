@@ -7,18 +7,43 @@
  */
 
 import { createBackend } from '@backstage/backend-defaults';
+import { createRequire } from 'node:module';
+
+const nodeRequire = createRequire(__filename);
 
 const backend = createBackend();
 
 backend.add(import('@backstage/plugin-app-backend'));
 backend.add(import('@backstage/plugin-proxy-backend'));
 
-// scaffolder plugin
-backend.add(import('@backstage/plugin-scaffolder-backend'));
-backend.add(import('@backstage/plugin-scaffolder-backend-module-github'));
-backend.add(
-  import('@backstage/plugin-scaffolder-backend-module-notifications'),
-);
+// Scaffolder depends on `isolated-vm`, which is a native module and can fail to build/load
+// depending on Node version and environment. Keep the portal usable even when scaffolder
+// isn't available.
+if (process.env.BACKSTAGE_ENABLE_SCAFFOLDER !== 'false') {
+  try {
+    nodeRequire('isolated-vm');
+
+    // These are optional dependencies. If isolated-vm fails to build, Yarn may skip
+    // installing them; avoid crashing the backend if that happens.
+    nodeRequire.resolve('@backstage/plugin-scaffolder-backend');
+    nodeRequire.resolve('@backstage/plugin-scaffolder-backend-module-github');
+    nodeRequire.resolve(
+      '@backstage/plugin-scaffolder-backend-module-notifications',
+    );
+
+    backend.add(import('@backstage/plugin-scaffolder-backend'));
+    backend.add(import('@backstage/plugin-scaffolder-backend-module-github'));
+    backend.add(
+      import('@backstage/plugin-scaffolder-backend-module-notifications'),
+    );
+  } catch (error) {
+    console.warn(
+      '[scaffolder] Disabled because its optional dependencies failed to load. ' +
+        'Use Node 22+ and ensure isolated-vm installs correctly.',
+      error,
+    );
+  }
+}
 
 // techdocs plugin
 backend.add(import('@backstage/plugin-techdocs-backend'));
